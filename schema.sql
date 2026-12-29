@@ -1,0 +1,56 @@
+CREATE TABLE IF NOT EXISTS users (
+ id BIGSERIAL PRIMARY KEY, name VARCHAR(120) NOT NULL, email VARCHAR(190) UNIQUE NOT NULL,
+ phone VARCHAR(20) UNIQUE NOT NULL, password_hash TEXT NOT NULL,
+ university VARCHAR(160) NOT NULL DEFAULT 'Kenyatta University',
+ role VARCHAR(20) NOT NULL DEFAULT 'student' CHECK (role IN ('student','client','admin')),
+ created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS memberships (
+ id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ amount_kes INTEGER NOT NULL DEFAULT 200, starts_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+ expires_at TIMESTAMPTZ NOT NULL, status VARCHAR(20) NOT NULL DEFAULT 'pending'
+);
+CREATE TABLE IF NOT EXISTS surveys (
+ id BIGSERIAL PRIMARY KEY, title VARCHAR(180) NOT NULL, description TEXT NOT NULL,
+ reward_kes INTEGER NOT NULL DEFAULT 50 CHECK (reward_kes > 0),
+ sponsor VARCHAR(180) NOT NULL, slots INTEGER NOT NULL DEFAULT 0,
+ premium_only BOOLEAN NOT NULL DEFAULT FALSE, status VARCHAR(20) NOT NULL DEFAULT 'open',
+ created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS survey_submissions (
+ id BIGSERIAL PRIMARY KEY, survey_id BIGINT NOT NULL REFERENCES surveys(id),
+ user_id BIGINT NOT NULL REFERENCES users(id), response JSONB NOT NULL DEFAULT '{}'::jsonb,
+ status VARCHAR(20) NOT NULL DEFAULT 'pending', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+ UNIQUE(survey_id,user_id)
+);
+CREATE TABLE IF NOT EXISTS jobs (
+ id BIGSERIAL PRIMARY KEY, client_id BIGINT NOT NULL REFERENCES users(id),
+ title VARCHAR(180) NOT NULL, category VARCHAR(80) NOT NULL, description TEXT NOT NULL,
+ budget_kes INTEGER NOT NULL CHECK (budget_kes > 0), status VARCHAR(20) NOT NULL DEFAULT 'pending',
+ created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS applications (
+ id BIGSERIAL PRIMARY KEY, job_id BIGINT NOT NULL REFERENCES jobs(id),
+ student_id BIGINT NOT NULL REFERENCES users(id), pitch TEXT NOT NULL,
+ status VARCHAR(20) NOT NULL DEFAULT 'pending', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+ UNIQUE(job_id,student_id)
+);
+CREATE TABLE IF NOT EXISTS wallet_transactions (
+ id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id),
+ amount_kes INTEGER NOT NULL, kind VARCHAR(30) NOT NULL,
+ status VARCHAR(20) NOT NULL DEFAULT 'pending', reference VARCHAR(120),
+ description TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS payout_requests (
+ id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id),
+ amount_kes INTEGER NOT NULL, phone VARCHAR(20) NOT NULL,
+ status VARCHAR(20) NOT NULL DEFAULT 'pending', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS reports (
+ id BIGSERIAL PRIMARY KEY, reporter_id BIGINT NOT NULL REFERENCES users(id),
+ target_type VARCHAR(30) NOT NULL, target_id BIGINT NOT NULL, reason TEXT NOT NULL,
+ status VARCHAR(20) NOT NULL DEFAULT 'open', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_surveys_status ON surveys(status);
+CREATE INDEX IF NOT EXISTS idx_jobs_status ON jobs(status);
+CREATE INDEX IF NOT EXISTS idx_wallet_user ON wallet_transactions(user_id,created_at DESC);
